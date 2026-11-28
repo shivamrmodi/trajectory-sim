@@ -1,0 +1,212 @@
+# 2d rocket trajectory
+import matplotlib.pyplot as plt
+import numpy as np
+
+# gravitational constant (m/s^2)
+G = 9.81
+
+# atmospheric model constants
+RHO_0 = 1.225  # sea-level air density (kg/m^3)
+SCALE_HEIGHT = 8500.0  # atmospheric scale height (m)
+
+# default rocket parameters (adjustable test rocket)
+DRY_MASS = 1.5  # structural/payload mass without propellant (kg)
+PROP_MASS = 1.0  # burnable propellant mass (kg)
+THRUST = 120.0  # constant thrust magnitude during burn (N)
+BURN_TIME = 2.0  # engine burn duration (s)
+ROCKET_RADIUS = 0.05  # body radius (m)
+ROCKET_AREA = np.pi * ROCKET_RADIUS**2  # cross-sectional area (m^2)
+ROCKET_CD = 0.5  # drag coefficient
+
+
+def air_density(h):
+    """Return air density (kg/m^3) at altitude h (m) using exponential decay."""
+    h_safe = max(0.0, h)
+    return RHO_0 * np.exp(-h_safe / SCALE_HEIGHT)
+
+
+def derivatives(
+    state,
+    t,
+    drag_on=True,
+    varying_density=True,
+    thrust_on=True,
+    thrust_force=THRUST,
+    burn_time=BURN_TIME,
+    dry_mass=DRY_MASS,
+    prop_mass=PROP_MASS,
+    cd=ROCKET_CD,
+    area=ROCKET_AREA,
+):
+    # compute time derivatives of state = [x, y, vx, vy, m]
+    # returns: np.ndarray: [vx, vy, ax, ay, m_dot]
+    _x, y, vx, vy, m = state
+
+    # guard mass so it never drops below dry mass
+    current_mass = max(m, dry_mass)
+
+    # 1. gravity acceleration
+    ax = 0.0
+    ay = -G
+
+    # 2. rocket thrust & mass burn (this is active only during burn while propellant remains)
+    m_dot = 0.0
+    if thrust_on and (0.0 <= t <= burn_time) and (m > dry_mass) and (burn_time > 0.0):
+        speed = np.hypot(vx, vy)
+        if speed > 0.0:
+            dir_x = vx / speed
+            dir_y = vy / speed
+        else:
+            # point straight up if speed is zero
+            dir_x = 0.0
+            dir_y = 1.0
+
+        ax += (thrust_force * dir_x) / current_mass
+        ay += (thrust_force * dir_y) / current_mass
+        m_dot = -prop_mass / burn_time
+
+    # 3. aerodynamic drag acceleration (opposite velocity vector)
+    if drag_on:
+        rho = air_density(y) if varying_density else RHO_0
+        speed = np.hypot(vx, vy)
+        if speed > 0.0:
+            drag_mag = 0.5 * rho * (speed**2) * cd * area
+            ax += (-drag_mag * (vx / speed)) / current_mass
+            ay += (-drag_mag * (vy / speed)) / current_mass
+
+    return np.array([vx, vy, ax, ay, m_dot], dtype=float)
+
+
+def euler_step(state, t, dt, **deriv_kwargs):
+    # advance state by dt using explicit Euler's method.
+    return state + derivatives(state, t, **deriv_kwargs) * dt
+
+
+def rk4_step(state, t, dt, **deriv_kwargs):
+    # advance state by dt using classical 4th-order Runge-Kutta (RK4)
+    k1 = derivatives(state, t, **deriv_kwargs)
+    k2 = derivatives(state + 0.5 * dt * k1, t + 0.5 * dt, **deriv_kwargs)
+    k3 = derivatives(state + 0.5 * dt * k2, t + 0.5 * dt, **deriv_kwargs)
+    k4 = derivatives(state + dt * k3, t + dt, **deriv_kwargs)
+
+    return state + (dt / 6.0) * (k1 + 2.0 * k2 + 2.0 * k3 + k4)
+
+
+def simulate_rocket(
+    method="rk4",
+    speed=20.0,
+    angle_deg=80.0,
+    dt=0.01,
+    drag_on=True,
+    varying_density=True,
+    thrust_on=True,
+    thrust_force=THRUST,
+    burn_time=BURN_TIME,
+    dry_mass=DRY_MASS,
+    prop_mass=PROP_MASS,
+    cd=ROCKET_CD,
+    area=ROCKET_AREA,
+):
+    # simulate a 2D rocket trajectory starting at (0, 0) with initial mass dry_mass + prop_mass
+    # stops once altitude is y < 0 after launch
+    angle_rad = np.radians(angle_deg)
+    init_mass = dry_mass + prop_mass if thrust_on else dry_mass
+
+    state = np.array(
+        [
+            0.0,
+            0.0,
+            speed * np.cos(angle_rad),
+            speed * np.sin(angle_rad),
+            init_mass,
+        ],
+        dtype=float,
+    )
+    t = 0.0
+
+    x_history = [state[0]]
+    y_history = [state[1]]
+    m_history = [state[4]]
+    t_history = [t]
+
+    step_fn = rk4_step if method == "rk4" else euler_step
+
+    deriv_kwargs = {
+        "drag_on": drag_on,
+        "varying_density": varying_density,
+        "thrust_on": thrust_on,
+        "thrust_force": thrust_force,
+        "burn_time": burn_time,
+        "dry_mass": dry_mass,
+        "prop_mass": prop_mass,
+        "cd": cd,
+        "area": area,
+    }
+
+    while True:
+        state = step_fn(state, t, dt, **deriv_kwargs)
+        # Pprevent mass from drifting below dry_mass because of numerical rounding
+        if state[4] < dry_mass:
+            state[4] = dry_mass
+
+        t += dt
+        x_history.append(state[0])
+        y_history.append(state[1])
+        m_history.append(state[4])
+        t_history.append(t)
+
+        # stop once the rocket hits the ground after leaving the pad
+        if state[1] < 0.0 and t > dt:
+            break
+
+    return (
+        np.array(x_history),
+        np.array(y_history),
+        np.array(m_history),
+        np.array(t_history),
+    )
+
+if __name__ == "__main__":
+    x_rkt, y_rkt, m_rkt, t_rkt = simulate_rocket(
+        method="rk4",
+        speed=10.0,
+        angle_deg=80.0,
+        dt=0.01,
+        thrust_on=True,
+        drag_on=True,
+        varying_density=True,
+    )
+
+    x_coast, y_coast, _m_coast, _t_coast = simulate_rocket(
+        method="rk4",
+        speed=10.0,
+        angle_deg=80.0,
+        dt=0.01,
+        thrust_on=False,
+        drag_on=True,
+        varying_density=True,
+    )
+
+    print(f"Powered Rocket -> Max height: {max(y_rkt):.2f} m, Range: {x_rkt[-1]:.2f} m, Flight time: {t_rkt[-1]:.2f} s")
+    print(f"Unpowered (10 m/s) -> Max height: {max(y_coast):.2f} m, Range: {x_coast[-1]:.2f} m")
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 4.5))
+
+    ax1.plot(x_rkt, y_rkt, label="Rocket (Thrust + Burn)")
+    ax1.plot(x_coast, y_coast, "--", label="No Thrust (10 m/s launch)")
+    ax1.set_xlabel("Horizontal Distance x (m)")
+    ax1.set_ylabel("Altitude y (m)")
+    ax1.set_title("Rocket Trajectory (80° Launch)")
+    ax1.legend()
+    ax1.grid(True)
+
+    ax2.plot(t_rkt, m_rkt, color="tab:orange")
+    ax2.axvline(BURN_TIME, color="gray", linestyle=":", label=f"Burnout ({BURN_TIME:.1f} s)")
+    ax2.set_xlabel("Time t (s)")
+    ax2.set_ylabel("Vehicle Mass m (kg)")
+    ax2.set_title("Mass vs. Time During Flight")
+    ax2.legend()
+    ax2.grid(True)
+
+    plt.tight_layout()
+    plt.show()
