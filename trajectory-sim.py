@@ -10,7 +10,7 @@ RHO_0 = 1.225  # sea-level air density (kg/m^3)
 SCALE_HEIGHT = 8500.0  # atmospheric scale height (m)
 
 # default rocket parameters (adjustable test rocket)
-DRY_MASS = 1.5  # structural/payload mass without propellant (kg)
+DRY_MASS = 1.5  # structural/payload mass without the propellant (kg)
 PROP_MASS = 1.0  # burnable propellant mass (kg)
 THRUST = 120.0  # constant thrust magnitude during burn (N)
 BURN_TIME = 2.0  # engine burn duration (s)
