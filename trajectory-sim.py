@@ -20,9 +20,25 @@ ROCKET_CD = 0.5  # drag coefficient
 
 
 def air_density(h):
-    """Return air density (kg/m^3) at altitude h (m) using exponential decay."""
+    # return air density (kg/m^3) at altitude h (m) using exponential decay
     h_safe = max(0.0, h)
     return RHO_0 * np.exp(-h_safe / SCALE_HEIGHT)
+
+def pitch_angle_rad(t, initial_pitch_deg=90.0, pitch_start_t=0.5, pitch_end_t=2.0, final_pitch_deg=45.0):
+    # return rocket pitch angle (in radians) at time t
+    # holds initial_pitch_deg until pitch_start_t
+    # smoothly pitches toward final_pitch_deg between pitch_start_t and pitch_end_t
+    # holds final_pitch_deg after pitch_end_t
+    
+    if t <= pitch_start_t:
+        pitch_deg = initial_pitch_deg
+    elif t >= pitch_end_t or pitch_end_t <= pitch_start_t:
+        pitch_deg = final_pitch_deg
+    else:
+        frac = (t - pitch_start_t) / (pitch_end_t - pitch_start_t)
+        pitch_deg = initial_pitch_deg + frac * (final_pitch_deg - initial_pitch_deg)
+
+    return np.radians(pitch_deg)
 
 
 def derivatives(
@@ -52,17 +68,9 @@ def derivatives(
     # 2. rocket thrust & mass burn (this is active only during burn while propellant remains)
     m_dot = 0.0
     if thrust_on and (0.0 <= t <= burn_time) and (m > dry_mass) and (burn_time > 0.0):
-        speed = np.hypot(vx, vy)
-        if speed > 0.0:
-            dir_x = vx / speed
-            dir_y = vy / speed
-        else:
-            # point straight up if speed is zero
-            dir_x = 0.0
-            dir_y = 1.0
-
-        ax += (thrust_force * dir_x) / current_mass
-        ay += (thrust_force * dir_y) / current_mass
+        theta = pitch_angle_rad(t)
+        ax += (thrust_force * np.cos(theta)) / current_mass
+        ay += (thrust_force * np.sin(theta)) / current_mass
         m_dot = -prop_mass / burn_time
 
     # 3. aerodynamic drag acceleration (opposite velocity vector)
