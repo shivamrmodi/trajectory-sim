@@ -18,6 +18,11 @@ ROCKET_RADIUS = 0.05  # body radius (m)
 ROCKET_AREA = np.pi * ROCKET_RADIUS**2  # cross-sectional area (m^2)
 ROCKET_CD = 0.5  # drag coefficient
 
+# default wind parameters (m/s, s)
+BASE_WIND = 5.0  # steady horizontal wind: +x is downrange and -x is headwind
+GUST_AMP = 4.0  # peak gust speed (m/s)
+GUST_CENTER_T = 2.5  # time of peak gust (s)
+GUST_WIDTH = 0.8  # gust duration spread (s)
 
 def air_density(h):
     # return air density (kg/m^3) at altitude h (m) using exponential decay
@@ -39,7 +44,6 @@ def pitch_angle_rad(t, initial_pitch_deg=90.0, pitch_start_t=0.5, pitch_end_t=2.
         pitch_deg = initial_pitch_deg + frac * (final_pitch_deg - initial_pitch_deg)
 
     return np.radians(pitch_deg)
-
 
 def derivatives(
     state,
