@@ -206,6 +206,10 @@ with tab_opt:
     m3.metric("Opt Range", f"{x_opt[-1]:.1f} m", delta=f"{x_opt[-1] - x_init[-1]:+.1f} m")
     m4.metric("Opt Apogee", f"{np.max(y_opt):.1f} m", delta=f"{np.max(y_opt) - np.max(y_init):+.1f} m")
 
+    opt_impulse = float(res["y"][-1]) * float(cfg.burn_time)
+    status = "Feasible" if opt_impulse <= max_impulse and np.max(y_opt) >= min_apogee else "Penalty active"
+    st.caption(f"Optimized Impulse: {opt_impulse:.1f} N·s / {max_impulse:.1f} N·s — {status}")
+
     fig_rkt, (ax_traj, ax_conv) = plt.subplots(1, 2, figsize=(12.2, 4.8))
     ax_traj.plot(x_init, y_init, "--", label=f"Initial ({start_angle:.0f}°, {start_thrust:.0f} N)")
     ax_traj.plot(x_opt, y_opt, linewidth=2.2, label=f"Optimized ({res['x'][-1]:.1f}°, {res['y'][-1]:.1f} N)")
