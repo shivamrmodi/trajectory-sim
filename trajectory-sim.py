@@ -45,11 +45,27 @@ def pitch_angle_rad(t, initial_pitch_deg=90.0, pitch_start_t=0.5, pitch_end_t=2.
 
     return np.radians(pitch_deg)
 
+def wind_x(
+    t,
+    _y,
+    base_wind=BASE_WIND,
+    gust_amp=GUST_AMP,
+    gust_center_t=GUST_CENTER_T,
+    gust_width=GUST_WIDTH,
+):
+    # returns the horizontal wind velocity (m/s) at a time t and altitude y
+    if gust_width > 0.0:
+        gust = gust_amp * np.exp(-((t - gust_center_t) / gust_width) ** 2)
+    else:
+        gust = 0.0
+    return base_wind + gust
+
 def derivatives(
     state,
     t,
     drag_on=True,
     varying_density=True,
+    wind_on=True,
     thrust_on=True,
     thrust_force=THRUST,
     burn_time=BURN_TIME,
@@ -77,14 +93,20 @@ def derivatives(
         ay += (thrust_force * np.sin(theta)) / current_mass
         m_dot = -prop_mass / burn_time
 
-    # 3. aerodynamic drag acceleration (opposite velocity vector)
+    # 3. aerodynamic drag acceleration (opposite to the velocity vector)
     if drag_on:
         rho = air_density(y) if varying_density else RHO_0
-        speed = np.hypot(vx, vy)
-        if speed > 0.0:
-            drag_mag = 0.5 * rho * (speed**2) * cd * area
-            ax += (-drag_mag * (vx / speed)) / current_mass
-            ay += (-drag_mag * (vy / speed)) / current_mass
+        wx = wind_x(t, y) if wind_on else 0.0
+        wy = 0.0
+
+        vx_rel = vx - wx
+        vy_rel = vy - wy
+        rel_speed = np.hypot(vx_rel, vy_rel)
+
+        if rel_speed > 0.0:
+            drag_mag = 0.5 * rho * (rel_speed**2) * cd * area
+            ax += (-drag_mag * (vx_rel / rel_speed)) / current_mass
+            ay += (-drag_mag * (vy_rel / rel_speed)) / current_mass
 
     return np.array([vx, vy, ax, ay, m_dot], dtype=float)
 
