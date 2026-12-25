@@ -257,6 +257,29 @@ if __name__ == "__main__":
     print(f"No Wind, No Chute-> Max height: {max(y_nowind):.2f} m, Range: {x_nowind[-1]:.2f} m")
     print(f"Wind drift (no chute): {x_wind_nochute[-1] - x_nowind[-1]:+.2f} m")
 
+    drift = x_wind_nochute[-1] - x_nowind[-1]
+    chute_drift = x_rkt[-1] - x_wind_nochute[-1]
+    apogee_idx = int(np.argmax(y_rkt))
+    print(f"Apogee (wind + chute): {y_rkt[apogee_idx]:.2f} m at t = {t_rkt[apogee_idx]:.2f} s")
+    print(f"Wind drift (no chute): {drift:+.2f} m | Extra drift from chute: {chute_drift:+.2f} m")
+
+    x_fine, y_fine, _m_fine, t_fine = simulate_rocket(
+        method="rk4",
+        speed=10.0,
+        angle_deg=80.0,
+        dt=0.005,
+        thrust_on=True,
+        drag_on=True,
+        varying_density=True,
+        wind_on=True,
+        chute_on=True,
+    )
+    print(
+        f"dt check (0.01 vs 0.005) -> "
+        f"d_height: {max(y_rkt) - max(y_fine):+.2f} m, "
+        f"d_range: {x_rkt[-1] - x_fine[-1]:+.2f} m"
+    )
+
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11.5, 4.5))
 
     ax1.plot(x_rkt, y_rkt, label="Wind + Chute")
