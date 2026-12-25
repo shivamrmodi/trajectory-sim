@@ -1,6 +1,24 @@
-from dataclasses import dataclass
+from collections.abc import Callable
+from dataclasses import dataclass, replace
 import numpy as np
 
+from sim_config import SimConfig
+from trajectory_sim import simulate_rocket
+
+def make_trajectory_objective(
+    base_cfg: SimConfig,
+    mode: str = "range_target",
+    target_range: float = 150.0,
+) -> Callable[[float, float], float]:
+    # optimizing against a scalar flight objective
+    def objective(angle_deg: float, thrust_force: float) -> float:
+        cfg = replace(base_cfg, angle_deg=float(angle_deg), thrust_force=float(thrust_force))
+        x_rkt, y_rkt, _, _ = simulate_rocket(config=cfg)
+        if mode == "max_apogee":
+            return float(-np.max(y_rkt))
+        return float((x_rkt[-1] - target_range) ** 2)
+
+    return objective
 
 @dataclass(frozen=True)
 class GDConfig:
@@ -19,18 +37,60 @@ def mishra_bird(x: float | np.ndarray, y: float | np.ndarray) -> float | np.ndar
     return term1 + term2 + term3
 
 
-def finite_diff_grad(x: float, y: float, eps: float = 1e-6) -> np.ndarray:
-    df_dx = (mishra_bird(x + eps, y) - mishra_bird(x - eps, y)) / (2.0 * eps)
-    df_dy = (mishra_bird(x, y + eps) - mishra_bird(x, y - eps)) / (2.0 * eps)
+def finite_diff_grad_fn(
+    fn: Callable[[float, float], float],
+    x: float,
+    y: float,
+    eps: float,
+    bounds_x: tuple[float, float],
+    bounds_y: tuple[float, float],
+) -> np.ndarray:
+    hx = min(eps, (bounds_x[1] - bounds_x[0]) * 0.25)
+    hy = min(eps, (bounds_y[1] - bounds_y[0]) * 0.25)
+
+    x_plus = min(x + hx, bounds_x[1])
+    x_minus = max(x - hx, bounds_x[0])
+    denom_x = x_plus - x_minus
+    df_dx = (fn(x_plus, y) - fn(x_minus, y)) / denom_x if denom_x > 0 else 0.0
+
+    y_plus = min(y + hy, bounds_y[1])
+    y_minus = max(y - hy, bounds_y[0])
+    denom_y = y_plus - y_minus
+    df_dy = (fn(x, y_plus) - fn(x, y_minus)) / denom_y if denom_y > 0 else 0.0
+
     return np.array([df_dx, df_dy], dtype=float)
 
 
-def run_gradient_descent(start: tuple[float, float], cfg: GDConfig) -> dict[str, np.ndarray]:
-    x, y = float(start[0]), float(start[1])
-    xs, ys, fs, grad_norms = [x], [y], [float(mishra_bird(x, y))], []
+def make_trajectory_objective(
+    base_cfg: SimConfig,
+    mode: str = "range_target",
+    target_range: float = 150.0,
+) -> Callable[[float, float], float]:
+    """Optimize (angle_deg, thrust_force) against a scalar flight objective."""
+    def objective(angle_deg: float, thrust_force: float) -> float:
+        cfg = replace(base_cfg, angle_deg=float(angle_deg), thrust_force=float(thrust_force))
+        x_rkt, y_rkt, _, _ = simulate_rocket(config=cfg)
+        if mode == "max_apogee":
+            return float(-np.max(y_rkt))
+        # Default: hit a target downrange distance
+        return float((x_rkt[-1] - target_range) ** 2)
+
+    return objective
+
+
+def run_gradient_descent(
+    start: tuple[float, float],
+    cfg: GDConfig,
+    objective: Callable[[float, float], float] | None = None,
+) -> dict[str, np.ndarray]:
+    fn = objective if objective is not None else (lambda x, y: float(mishra_bird(x, y)))
+
+    x = float(np.clip(start[0], cfg.bounds_x[0], cfg.bounds_x[1]))
+    y = float(np.clip(start[1], cfg.bounds_y[0], cfg.bounds_y[1]))
+    xs, ys, fs, grad_norms = [x], [y], [float(fn(x, y))], []
 
     for _ in range(cfg.steps):
-        grad = finite_diff_grad(x, y, eps=cfg.eps)
+        grad = finite_diff_grad_fn(fn, x, y, cfg.eps, cfg.bounds_x, cfg.bounds_y)
         norm = float(np.linalg.norm(grad))
         grad_norms.append(norm)
 
@@ -42,22 +102,12 @@ def run_gradient_descent(start: tuple[float, float], cfg: GDConfig) -> dict[str,
 
         xs.append(x)
         ys.append(y)
-        fs.append(float(mishra_bird(x, y)))
+        fs.append(float(fn(x, y)))
 
-    grad_norms.append(float(np.linalg.norm(finite_diff_grad(x, y, eps=cfg.eps))))
+    grad_norms.append(float(np.linalg.norm(finite_diff_grad_fn(fn, x, y, cfg.eps, cfg.bounds_x, cfg.bounds_y))))
     return {
         "x": np.array(xs),
         "y": np.array(ys),
         "f": np.array(fs),
         "grad_norm": np.array(grad_norms),
     }
-
-
-if __name__ == "__main__":
-    cfg = GDConfig(lr=0.002, steps=500, grad_clip=25.0)
-    for start in [(-2.0, -2.0), (-6.0, -5.0), (-8.5, -9.0)]:
-        res = run_gradient_descent(start, cfg)
-        print(
-            f"start={start} -> end=({res['x'][-1]:.3f}, {res['y'][-1]:.3f}), "
-            f"f={res['f'][-1]:.3f}, |g|={res['grad_norm'][-1]:.3f}"
-        )
