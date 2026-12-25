@@ -60,24 +60,6 @@ def finite_diff_grad_fn(
 
     return np.array([df_dx, df_dy], dtype=float)
 
-
-def make_trajectory_objective(
-    base_cfg: SimConfig,
-    mode: str = "range_target",
-    target_range: float = 150.0,
-) -> Callable[[float, float], float]:
-    """Optimize (angle_deg, thrust_force) against a scalar flight objective."""
-    def objective(angle_deg: float, thrust_force: float) -> float:
-        cfg = replace(base_cfg, angle_deg=float(angle_deg), thrust_force=float(thrust_force))
-        x_rkt, y_rkt, _, _ = simulate_rocket(config=cfg)
-        if mode == "max_apogee":
-            return float(-np.max(y_rkt))
-        # Default: hit a target downrange distance
-        return float((x_rkt[-1] - target_range) ** 2)
-
-    return objective
-
-
 def run_gradient_descent(
     start: tuple[float, float],
     cfg: GDConfig,
