@@ -2,6 +2,7 @@
 from sim_config import SimConfig
 import matplotlib.pyplot as plt
 import numpy as np
+import argparse
 
 # gravitational constant (m/s^2)
 G = 9.81
@@ -233,10 +234,42 @@ def simulate_rocket(
         np.array(t_history),
     )
 
+def parse_args():
+    parser = argparse.ArgumentParser(description="2D rocket trajectory simulator")
+    parser.add_argument("--angle", type=float, default=None, help="Launch angle in degrees")
+    parser.add_argument("--dt", type=float, default=None, help="Time step in seconds")
+    parser.add_argument("--no-wind", action="store_true", help="Disable wind on base run")
+    parser.add_argument("--no-chute", action="store_true", help="Disable parachute on base run")
+    parser.add_argument("--no-plot", action="store_true", help="Skip showing Matplotlib windows")
+    parser.add_argument("--speed", type=float, default=None, help="Initial speed in m/s")
+    parser.add_argument("--thrust", type=float, default=None, help="Thrust force in N")
+    parser.add_argument("--burn-time", type=float, default=None, help="Burn duration in s")
+    return parser.parse_args()
+
 if __name__ == "__main__":
     from dataclasses import replace
 
     base_cfg = SimConfig()
+
+    args = parse_args()
+    overrides = {}
+    if args.angle is not None:
+        overrides["angle_deg"] = args.angle
+    if args.dt is not None:
+        overrides["dt"] = args.dt
+    if args.no_wind:
+        overrides["wind_on"] = False
+    if args.no_chute:
+        overrides["chute_on"] = False
+    if overrides:
+        base_cfg = replace(base_cfg, **overrides)
+    if args.speed is not None:
+        overrides["speed"] = args.speed
+    if args.thrust is not None:
+        overrides["thrust_force"] = args.thrust
+    if args.burn_time is not None:
+        overrides["burn_time"] = args.burn_time
+
     nowind_cfg = replace(base_cfg, wind_on=False, chute_on=False)
     wind_nochute_cfg = replace(base_cfg, chute_on=False)
     fine_cfg = replace(base_cfg, dt=0.005)
@@ -282,4 +315,5 @@ if __name__ == "__main__":
     ax2.grid(True)
 
     plt.tight_layout()
-    plt.show()
+    if not args.no_plot:
+        plt.show()
