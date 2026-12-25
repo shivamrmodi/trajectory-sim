@@ -9,14 +9,41 @@ def make_trajectory_objective(
     base_cfg: SimConfig,
     mode: str = "range_target",
     target_range: float = 150.0,
+    opt_dt: float = 0.01,
+    max_impulse_ns: float | None = 1200.0,
+    impulse_weight: float = 0.05,
+    min_apogee_m: float = 0.0,
+    apogee_weight: float = 0.5,
 ) -> Callable[[float, float], float]:
-    # optimizing against a scalar flight objective
+    cfg_fast = replace(base_cfg, dt=min(float(base_cfg.dt), opt_dt))
+    cache: dict[tuple[float, float], float] = {}
+
     def objective(angle_deg: float, thrust_force: float) -> float:
-        cfg = replace(base_cfg, angle_deg=float(angle_deg), thrust_force=float(thrust_force))
+        key = (round(float(angle_deg), 4), round(float(thrust_force), 3))
+        if key in cache:
+            return cache[key]
+
+        cfg = replace(cfg_fast, angle_deg=key[0], thrust_force=key[1])
         x_rkt, y_rkt, _, _ = simulate_rocket(config=cfg)
+
         if mode == "max_apogee":
-            return float(-np.max(y_rkt))
-        return float((x_rkt[-1] - target_range) ** 2)
+            cost = float(-np.max(y_rkt))
+        else:
+            cost = float(abs(x_rkt[-1] - target_range))
+
+        # constraint 1: total impulse budget (N*s)
+        if max_impulse_ns is not None:
+            impulse = key[1] * float(cfg.burn_time)
+            over_impulse = max(0.0, impulse - float(max_impulse_ns))
+            cost += impulse_weight * (over_impulse ** 2)
+
+        # constraint 2: minimum altitude floor (m)
+        if min_apogee_m > 0.0:
+            shortfall = max(0.0, float(min_apogee_m) - float(np.max(y_rkt)))
+            cost += apogee_weight * (shortfall ** 2)
+
+        cache[key] = cost
+        return cost
 
     return objective
 
@@ -29,13 +56,11 @@ class GDConfig:
     bounds_x: tuple[float, float] = (-10.0, 0.0)
     bounds_y: tuple[float, float] = (-10.0, 0.0)
 
-
 def mishra_bird(x: float | np.ndarray, y: float | np.ndarray) -> float | np.ndarray:
     term1 = np.sin(y) * np.exp((1.0 - np.cos(x)) ** 2)
     term2 = np.cos(x) * np.exp((1.0 - np.sin(y)) ** 2)
     term3 = (x - y) ** 2
     return term1 + term2 + term3
-
 
 def finite_diff_grad_fn(
     fn: Callable[[float, float], float],
