@@ -168,6 +168,7 @@ def simulate_rocket(
     deriv_kwargs = {
         "drag_on": drag_on,
         "varying_density": varying_density,
+        "wind_on": wind_on,
         "thrust_on": thrust_on,
         "thrust_force": thrust_force,
         "burn_time": burn_time,
@@ -209,6 +210,18 @@ if __name__ == "__main__":
         thrust_on=True,
         drag_on=True,
         varying_density=True,
+        wind_on=True,
+    )
+
+    x_nowind, y_nowind, _m_nw, _t_nw = simulate_rocket(
+        method="rk4",
+        speed=10.0,
+        angle_deg=80.0,
+        dt=0.01,
+        thrust_on=True,
+        drag_on=True,
+        varying_density=True,
+        wind_on=False,
     )
 
     x_coast, y_coast, _m_coast, _t_coast = simulate_rocket(
@@ -219,6 +232,7 @@ if __name__ == "__main__":
         thrust_on=False,
         drag_on=True,
         varying_density=True,
+        wind_on=True,
     )
 
     print(f"Powered Rocket -> Max height: {max(y_rkt):.2f} m, Range: {x_rkt[-1]:.2f} m, Flight time: {t_rkt[-1]:.2f} s")
