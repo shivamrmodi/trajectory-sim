@@ -174,6 +174,23 @@ with tab_opt:
         bounds_x=bounds_x,
         bounds_y=bounds_y,
     )
+
+    con_cols = st.columns(2)
+    max_impulse = con_cols[0].number_input(
+        "Max Impulse (N·s)", min_value=100.0, max_value=10000.0, value=1200.0, step=50.0
+    )
+    min_apogee = con_cols[1].number_input(
+        "Min Apogee (m)", min_value=0.0, max_value=1000.0, value=0.0, step=10.0
+    )
+
+    objective = make_trajectory_objective(
+        cfg,
+        mode=rkt_mode,
+        target_range=float(target_range),
+        max_impulse_ns=float(max_impulse),
+        min_apogee_m=float(min_apogee),
+    )
+
     objective = make_trajectory_objective(cfg, mode=rkt_mode, target_range=float(target_range))
 
     with st.spinner("Running trajectory optimization..."):
