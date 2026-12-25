@@ -261,14 +261,15 @@ if __name__ == "__main__":
         overrides["wind_on"] = False
     if args.no_chute:
         overrides["chute_on"] = False
-    if overrides:
-        base_cfg = replace(base_cfg, **overrides)
     if args.speed is not None:
         overrides["speed"] = args.speed
     if args.thrust is not None:
         overrides["thrust_force"] = args.thrust
     if args.burn_time is not None:
         overrides["burn_time"] = args.burn_time
+    if overrides:
+        base_cfg = replace(base_cfg, **overrides)
+    
 
     nowind_cfg = replace(base_cfg, wind_on=False, chute_on=False)
     wind_nochute_cfg = replace(base_cfg, chute_on=False)
@@ -302,12 +303,17 @@ if __name__ == "__main__":
     ax1.plot(x_nowind, y_nowind, ":", label="No Wind, No Chute")
     ax1.set_xlabel("Horizontal Distance x (m)")
     ax1.set_ylabel("Altitude y (m)")
-    ax1.set_title("Rocket Trajectory Comparison (80° Launch)")
+    ax1.set_title(f"Rocket Trajectory Comparison ({base_cfg.angle_deg:.0f}° Launch)")
     ax1.legend()
     ax1.grid(True)
 
     ax2.plot(t_rkt, m_rkt, color="tab:orange")
-    ax2.axvline(BURN_TIME, color="gray", linestyle=":", label=f"Burnout ({BURN_TIME:.1f} s)")
+    ax2.axvline(
+        base_cfg.burn_time,
+        color="gray",
+        linestyle=":",
+        label=f"Burnout ({base_cfg.burn_time:.1f} s)",
+    )
     ax2.set_xlabel("Time t (s)")
     ax2.set_ylabel("Vehicle Mass m (kg)")
     ax2.set_title("Mass vs. Time During Flight")
