@@ -1,4 +1,5 @@
 # 2d rocket trajectory
+from sim_config import SimConfig
 import matplotlib.pyplot as plt
 import numpy as np
 
@@ -153,7 +154,24 @@ def simulate_rocket(
     prop_mass=PROP_MASS,
     cd=ROCKET_CD,
     area=ROCKET_AREA,
+    config: SimConfig | None = None,
 ):
+    if config is not None:
+        method = config.method
+        speed = config.speed
+        angle_deg = config.angle_deg
+        dt = config.dt
+        drag_on = config.drag_on
+        varying_density = config.varying_density
+        wind_on = config.wind_on
+        chute_on = config.chute_on
+        thrust_on = config.thrust_on
+        thrust_force = config.thrust_force
+        burn_time = config.burn_time
+        dry_mass = config.dry_mass
+        prop_mass = config.prop_mass
+        cd = config.cd
+        area = config.area
     # simulate a 2D rocket trajectory starting at (0, 0) with initial mass dry_mass + prop_mass
     # stops once altitude is y < 0 after launch
     angle_rad = np.radians(angle_deg)
@@ -216,46 +234,20 @@ def simulate_rocket(
     )
 
 if __name__ == "__main__":
-    x_rkt, y_rkt, m_rkt, t_rkt = simulate_rocket(
-        method="rk4",
-        speed=10.0,
-        angle_deg=80.0,
-        dt=0.01,
-        thrust_on=True,
-        drag_on=True,
-        varying_density=True,
-        wind_on=True,
-        chute_on=True,
-    )
+    from dataclasses import replace
 
-    x_nowind, y_nowind, _m_nw, _t_nw = simulate_rocket(
-        method="rk4",
-        speed=10.0,
-        angle_deg=80.0,
-        dt=0.01,
-        thrust_on=True,
-        drag_on=True,
-        varying_density=True,
-        wind_on=False,
-        chute_on=False,
-    )
+    base_cfg = SimConfig()
+    nowind_cfg = replace(base_cfg, wind_on=False, chute_on=False)
+    wind_nochute_cfg = replace(base_cfg, chute_on=False)
+    fine_cfg = replace(base_cfg, dt=0.005)
 
-    x_wind_nochute, y_wind_nochute, _m_wc, _t_wc = simulate_rocket(
-        method="rk4",
-        speed=10.0,
-        angle_deg=80.0,
-        dt=0.01,
-        thrust_on=True,
-        drag_on=True,
-        varying_density=True,
-        wind_on=True,
-        chute_on=False,
-    )
+    x_rkt, y_rkt, m_rkt, t_rkt = simulate_rocket(config=base_cfg)
+    x_nowind, y_nowind, _m_nw, _t_nw = simulate_rocket(config=nowind_cfg)
+    x_wind_nochute, y_wind_nochute, _m_wc, _t_wc = simulate_rocket(config=wind_nochute_cfg)
 
     print(f"Wind + Chute    -> Max height: {max(y_rkt):.2f} m, Range: {x_rkt[-1]:.2f} m, Flight time: {t_rkt[-1]:.2f} s")
     print(f"Wind, No Chute  -> Max height: {max(y_wind_nochute):.2f} m, Range: {x_wind_nochute[-1]:.2f} m")
     print(f"No Wind, No Chute-> Max height: {max(y_nowind):.2f} m, Range: {x_nowind[-1]:.2f} m")
-    print(f"Wind drift (no chute): {x_wind_nochute[-1] - x_nowind[-1]:+.2f} m")
 
     drift = x_wind_nochute[-1] - x_nowind[-1]
     chute_drift = x_rkt[-1] - x_wind_nochute[-1]
@@ -263,17 +255,7 @@ if __name__ == "__main__":
     print(f"Apogee (wind + chute): {y_rkt[apogee_idx]:.2f} m at t = {t_rkt[apogee_idx]:.2f} s")
     print(f"Wind drift (no chute): {drift:+.2f} m | Extra drift from chute: {chute_drift:+.2f} m")
 
-    x_fine, y_fine, _m_fine, t_fine = simulate_rocket(
-        method="rk4",
-        speed=10.0,
-        angle_deg=80.0,
-        dt=0.005,
-        thrust_on=True,
-        drag_on=True,
-        varying_density=True,
-        wind_on=True,
-        chute_on=True,
-    )
+    x_fine, y_fine, _m_fine, t_fine = simulate_rocket(config=fine_cfg)
     print(
         f"dt check (0.01 vs 0.005) -> "
         f"d_height: {max(y_rkt) - max(y_fine):+.2f} m, "
