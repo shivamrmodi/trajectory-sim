@@ -3,6 +3,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import streamlit as st
 
+from optimizer import GDConfig, mishra_bird, run_gradient_descent
 from sim_config import SimConfig
 from trajectory_sim import simulate_rocket
 
@@ -81,4 +82,50 @@ with tab_rocket:
     st.pyplot(fig, clear_figure=True)
 
 with tab_opt:
-    st.info("Implement `optimizer.py` next to populate contour plots and gradient descent paths here.")
+    st.subheader("Mishra's Bird Function — Finite-Difference Gradient Descent")
+
+    ctrl_cols = st.columns(5)
+    start_x = ctrl_cols[0].slider("Start X", -10.0, 0.0, -6.0, 0.1)
+    start_y = ctrl_cols[1].slider("Start Y", -10.0, 0.0, -5.0, 0.1)
+    lr = ctrl_cols[2].number_input("Learning Rate (lr)", min_value=0.0001, max_value=0.05, value=0.002, step=0.0005, format="%.4f")
+    steps = ctrl_cols[3].slider("Steps", 50, 2000, 500, 50)
+    grad_clip = ctrl_cols[4].slider("Grad Clip Norm", 0.0, 100.0, 25.0, 5.0)
+
+    gd_cfg = GDConfig(lr=float(lr), steps=int(steps), grad_clip=float(grad_clip))
+    res = run_gradient_descent((start_x, start_y), gd_cfg)
+
+    m1, m2, m3, m4 = st.columns(4)
+    m1.metric("Final X", f"{res['x'][-1]:.3f}")
+    m2.metric("Final Y", f"{res['y'][-1]:.3f}")
+    m3.metric("Final f(x, y)", f"{res['f'][-1]:.3f}")
+    m4.metric("Final |∇f|", f"{res['grad_norm'][-1]:.3f}")
+
+    grid_x = np.linspace(gd_cfg.bounds_x[0], gd_cfg.bounds_x[1], 220)
+    grid_y = np.linspace(gd_cfg.bounds_y[0], gd_cfg.bounds_y[1], 220)
+    X, Y = np.meshgrid(grid_x, grid_y)
+    Z = mishra_bird(X, Y)
+
+    fig_opt, (ax_c, ax_f) = plt.subplots(1, 2, figsize=(12.2, 4.8))
+
+    contour = ax_c.contourf(X, Y, Z, levels=45, cmap="viridis")
+    fig_opt.colorbar(contour, ax=ax_c, label="f(x, y)")
+    ax_c.plot(res["x"], res["y"], color="white", linewidth=2.0, label="GD Path")
+    ax_c.scatter([res["x"][0]], [res["y"][0]], color="cyan", edgecolor="black", s=65, zorder=5, label="Start")
+    ax_c.scatter([res["x"][-1]], [res["y"][-1]], color="crimson", edgecolor="white", s=75, zorder=6, label="End")
+    ax_c.set_xlim(gd_cfg.bounds_x)
+    ax_c.set_ylim(gd_cfg.bounds_y)
+    ax_c.set_xlabel("x")
+    ax_c.set_ylabel("y")
+    ax_c.set_title("Contour & Descent Trajectory")
+    ax_c.legend(loc="upper left")
+
+    iters = np.arange(len(res["f"]))
+    ax_f.plot(iters, res["f"], color="tab:blue", linewidth=1.8, label="f(x, y)")
+    ax_f.set_xlabel("Iteration")
+    ax_f.set_ylabel("f(x, y)")
+    ax_f.set_title("Objective Value vs. Iteration")
+    ax_f.grid(True)
+    ax_f.legend()
+
+    plt.tight_layout()
+    st.pyplot(fig_opt, clear_figure=True)
