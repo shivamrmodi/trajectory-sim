@@ -133,6 +133,7 @@ def simulate_rocket(
     dt=0.01,
     drag_on=True,
     varying_density=True,
+    wind_on=True,
     thrust_on=True,
     thrust_force=THRUST,
     burn_time=BURN_TIME,
