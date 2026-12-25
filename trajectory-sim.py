@@ -24,6 +24,11 @@ GUST_AMP = 4.0  # peak gust speed (m/s)
 GUST_CENTER_T = 2.5  # time of peak gust (s)
 GUST_WIDTH = 0.8  # gust duration spread (s)
 
+# defaults for parachute/recovery that would be used during descent
+CHUTE_ON = True
+CHUTE_AREA_MULT = 12.0  # a multiplier on ROCKET_AREA once it has deployed
+CHUTE_CD = 1.4  # the drag coefficient for the parachute
+
 def air_density(h):
     # return air density (kg/m^3) at altitude h (m) using exponential decay
     h_safe = max(0.0, h)
@@ -66,6 +71,7 @@ def derivatives(
     drag_on=True,
     varying_density=True,
     wind_on=True,
+    chute_on=CHUTE_ON,
     thrust_on=True,
     thrust_force=THRUST,
     burn_time=BURN_TIME,
@@ -103,8 +109,13 @@ def derivatives(
         vy_rel = vy - wy
         rel_speed = np.hypot(vx_rel, vy_rel)
 
+        # deploy the chute, but only after apogee
+        deploy_chute = chute_on and (t > burn_time) and (vy < 0.0)
+        eff_cd = CHUTE_CD if deploy_chute else cd
+        eff_area = area * CHUTE_AREA_MULT if deploy_chute else area
+
         if rel_speed > 0.0:
-            drag_mag = 0.5 * rho * (rel_speed**2) * cd * area
+            drag_mag = 0.5 * rho * (rel_speed**2) * eff_cd * eff_area
             ax += (-drag_mag * (vx_rel / rel_speed)) / current_mass
             ay += (-drag_mag * (vy_rel / rel_speed)) / current_mass
 
@@ -134,6 +145,7 @@ def simulate_rocket(
     drag_on=True,
     varying_density=True,
     wind_on=True,
+    chute_on=CHUTE_ON,
     thrust_on=True,
     thrust_force=THRUST,
     burn_time=BURN_TIME,
@@ -170,6 +182,7 @@ def simulate_rocket(
         "drag_on": drag_on,
         "varying_density": varying_density,
         "wind_on": wind_on,
+        "chute_on": chute_on,
         "thrust_on": thrust_on,
         "thrust_force": thrust_force,
         "burn_time": burn_time,
@@ -212,6 +225,7 @@ if __name__ == "__main__":
         drag_on=True,
         varying_density=True,
         wind_on=True,
+        chute_on=True,
     )
 
     x_nowind, y_nowind, _m_nw, _t_nw = simulate_rocket(
@@ -223,29 +237,34 @@ if __name__ == "__main__":
         drag_on=True,
         varying_density=True,
         wind_on=False,
+        chute_on=False,
     )
 
-    x_coast, y_coast, _m_coast, _t_coast = simulate_rocket(
+    x_wind_nochute, y_wind_nochute, _m_wc, _t_wc = simulate_rocket(
         method="rk4",
         speed=10.0,
         angle_deg=80.0,
         dt=0.01,
-        thrust_on=False,
+        thrust_on=True,
         drag_on=True,
         varying_density=True,
         wind_on=True,
+        chute_on=False,
     )
 
-    print(f"Powered Rocket -> Max height: {max(y_rkt):.2f} m, Range: {x_rkt[-1]:.2f} m, Flight time: {t_rkt[-1]:.2f} s")
-    print(f"Unpowered (10 m/s) -> Max height: {max(y_coast):.2f} m, Range: {x_coast[-1]:.2f} m")
+    print(f"Wind + Chute    -> Max height: {max(y_rkt):.2f} m, Range: {x_rkt[-1]:.2f} m, Flight time: {t_rkt[-1]:.2f} s")
+    print(f"Wind, No Chute  -> Max height: {max(y_wind_nochute):.2f} m, Range: {x_wind_nochute[-1]:.2f} m")
+    print(f"No Wind, No Chute-> Max height: {max(y_nowind):.2f} m, Range: {x_nowind[-1]:.2f} m")
+    print(f"Wind drift (no chute): {x_wind_nochute[-1] - x_nowind[-1]:+.2f} m")
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 4.5))
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11.5, 4.5))
 
-    ax1.plot(x_rkt, y_rkt, label="Rocket (Thrust + Burn)")
-    ax1.plot(x_coast, y_coast, "--", label="No Thrust (10 m/s launch)")
+    ax1.plot(x_rkt, y_rkt, label="Wind + Chute")
+    ax1.plot(x_wind_nochute, y_wind_nochute, "--", label="Wind, No Chute")
+    ax1.plot(x_nowind, y_nowind, ":", label="No Wind, No Chute")
     ax1.set_xlabel("Horizontal Distance x (m)")
     ax1.set_ylabel("Altitude y (m)")
-    ax1.set_title("Rocket Trajectory (80° Launch)")
+    ax1.set_title("Rocket Trajectory Comparison (80° Launch)")
     ax1.legend()
     ax1.grid(True)
 
