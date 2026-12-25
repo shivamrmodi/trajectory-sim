@@ -6,7 +6,7 @@ import streamlit as st
 from sim_config import SimConfig
 from trajectory_sim import simulate_rocket
 
-st.set_page_config(page_title="Trajectory & Optimization Lab", layout="wide")
+st.set_page_config(page_title="Trajectory & Optimization Project", layout="wide")
 st.title("Rocket Trajectory Simulator Project")
 st.markdown(
     """
@@ -31,9 +31,9 @@ with tab_rocket:
         st.header("Rocket Parameters")
         angle_deg = st.slider("Launch Angle (deg)", 10.0, 89.0, float(base.angle_deg), 1.0)
         speed = st.slider("Initial Speed (m/s)", 0.0, 60.0, float(base.speed), 1.0)
-        thrust_force = st.slider("Thrust (N)", 0.0, 300.0, float(base.thrust_force), 5.0)
-        burn_time = st.slider("Burn Time (s)", 0.5, 10.0, float(base.burn_time), 0.1)
-        dt = st.select_slider("Time Step dt (s)", options=[0.02, 0.01, 0.005], value=float(base.dt))
+        thrust_force = st.slider("Thrust (N)", 0.0, 1000.0, float(base.thrust_force), 5.0)
+        burn_time = st.slider("Burn Time (s)", 0.5, 30.0, float(base.burn_time), 0.1)
+        dt = st.select_slider("Time Step dt (s)", options=[0.02, 0.01, 0.005, 0.001], value=float(base.dt))
         wind_on = st.checkbox("Wind Enabled", value=bool(base.wind_on))
         chute_on = st.checkbox("Parachute Enabled", value=bool(base.chute_on))
 
