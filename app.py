@@ -22,7 +22,6 @@ st.markdown(
             Bachelor of Science in Aeronautical &amp Astronautical Engineering <br>
             Minor in Applied Mathematics
         </div>
-        <div style="margin: 0 0 0.1rem
     </div>
     """,
     unsafe_allow_html=True,
@@ -87,70 +86,6 @@ with tab_rocket:
     st.pyplot(fig, clear_figure=True)
 
 with tab_opt:
-    #st.subheader("Finite-Difference Gradient Descent")
-    #mode = st.radio(
-    #    "Objective Mode",
-    #    ["Bird Function (Benchmark)", "Rocket Parameters (Bridged)"],
-    #    horizontal=True,
-    #)
-
-    #if mode == "Bird Function (Benchmark)":
-    #    bounds_x = (-10.0, 0.0)
-    #    bounds_y = (-10.0, 0.0)
-
-    #    ctrl = st.columns(5)
-    #    start_x = ctrl[0].slider("Start X", -10.0, 0.0, -8.5, 0.1)
-    #    start_y = ctrl[1].slider("Start Y", -10.0, 0.0, -5.5, 0.1)
-    #    lr = ctrl[2].number_input("Learning Rate", 0.0001, 0.05, 0.001, 0.0005, format="%.4f")
-    #    steps = ctrl[3].slider("Steps", 50, 2000, 1150, 50)
-    #    grad_clip = ctrl[4].slider("Grad Clip Norm", 0.0, 100.0, 40.0, 5.0)
-
-    #    gd_cfg = GDConfig(
-    #        lr=float(lr),
-    #        steps=int(steps),
-    #        eps=1e-6,
-    #        grad_clip=float(grad_clip),
-    #        bounds_x=bounds_x,
-    #        bounds_y=bounds_y,
-    #    )
-    #    objective = lambda x, y: float(mishra_bird(x, y))
-    #   res = run_gradient_descent((start_x, start_y), gd_cfg, objective=objective)
-
-    #    m1, m2, m3, m4 = st.columns(4)
-    #    m1.metric("Final X", f"{res['x'][-1]:.3f}")
-    #    m2.metric("Final Y", f"{res['y'][-1]:.3f}")
-    #    m3.metric("Final f(x, y)", f"{res['f'][-1]:.3f}")
-    #    m4.metric("Final |∇f|", f"{res['grad_norm'][-1]:.3f}")
-
-    #    gx = np.linspace(bounds_x[0], bounds_x[1], 180)
-    #    gy = np.linspace(bounds_y[0], bounds_y[1], 180)
-    #    X, Y = np.meshgrid(gx, gy)
-    #    Z = mishra_bird(X, Y)
-
-    #    fig_opt, (ax_c, ax_f) = plt.subplots(1, 2, figsize=(12.2, 4.8))
-    #    contour = ax_c.contourf(X, Y, Z, levels=45, cmap="viridis")
-    #    fig_opt.colorbar(contour, ax=ax_c, label="f(x, y)")
-    #    ax_c.plot(res["x"], res["y"], color="white", linewidth=2.0, label="GD Path")
-    #    ax_c.scatter([res["x"][0]], [res["y"][0]], color="cyan", edgecolor="black", s=65, zorder=5, label="Start")
-    #    ax_c.scatter([res["x"][-1]], [res["y"][-1]], color="crimson", edgecolor="white", s=75, zorder=6, label="End")
-    #    ax_c.set_xlim(bounds_x)
-    #    ax_c.set_ylim(bounds_y)
-    #   ax_c.set_xlabel("x")
-    #    ax_c.set_ylabel("y")
-    #    ax_c.set_title("Contour & Descent Trajectory")
-    #    ax_c.legend(loc="upper left")
-
-    #    ax_f.plot(np.arange(len(res["f"])), res["f"], color="tab:blue", linewidth=1.8, label="f(x, y)")
-    #    ax_f.set_xlabel("Iteration")
-    #    ax_f.set_ylabel("f(x, y)")
-    #    ax_f.set_title("Objective Value vs. Iteration")
-    #    ax_f.grid(True)
-    #    ax_f.legend()
-
-    #    plt.tight_layout()
-    #    st.pyplot(fig_opt, clear_figure=True)
-
-    #else:
     bounds_x = (15.0, 85.0)
     bounds_y = (20.0, 300.0)
 
@@ -177,7 +112,7 @@ with tab_opt:
 
     con_cols = st.columns(2)
     max_impulse = con_cols[0].number_input(
-        "Max Impulse (N·s)", min_value=100.0, max_value=10000.0, value=1200.0, step=50.0
+        "Max Impulse (N·s)", min_value=100.0, max_value=10000.0, value=600.0, step=50.0
     )
     min_apogee = con_cols[1].number_input(
         "Min Apogee (m)", min_value=0.0, max_value=1000.0, value=0.0, step=10.0
@@ -191,9 +126,7 @@ with tab_opt:
         min_apogee_m=float(min_apogee),
     )
 
-    objective = make_trajectory_objective(cfg, mode=rkt_mode, target_range=float(target_range))
-
-    with st.spinner("Running trajectory optimization..."):
+    with st.spinner("Running finite-difference trajectory optimization..."):
         res = run_gradient_descent((start_angle, start_thrust), gd_cfg, objective=objective)
 
     opt_cfg = replace(cfg, angle_deg=float(res["x"][-1]), thrust_force=float(res["y"][-1]))
@@ -207,8 +140,13 @@ with tab_opt:
     m4.metric("Opt Apogee", f"{np.max(y_opt):.1f} m", delta=f"{np.max(y_opt) - np.max(y_init):+.1f} m")
 
     opt_impulse = float(res["y"][-1]) * float(cfg.burn_time)
-    status = "Feasible" if opt_impulse <= max_impulse and np.max(y_opt) >= min_apogee else "Penalty active"
-    st.caption(f"Optimized Impulse: {opt_impulse:.1f} N·s / {max_impulse:.1f} N·s  —  {status}")
+    opt_apogee = float(np.max(y_opt))
+    feasible = (opt_impulse <= max_impulse) and (opt_apogee >= min_apogee)
+    status = "Feasible" if feasible else "Penalty active"
+    st.caption(
+        f"Impulse: {opt_impulse:.1f} / {max_impulse:.1f} N·s · "
+        f"Apogee floor: {opt_apogee:.1f} / {min_apogee:.1f} m — {status}"
+    )
 
     fig_rkt, (ax_traj, ax_conv) = plt.subplots(1, 2, figsize=(12.2, 4.8))
     ax_traj.plot(x_init, y_init, "--", label=f"Initial ({start_angle:.0f}°, {start_thrust:.0f} N)")
