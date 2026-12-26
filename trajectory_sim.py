@@ -81,6 +81,7 @@ def derivatives(
     prop_mass=PROP_MASS,
     cd=ROCKET_CD,
     area=ROCKET_AREA,
+    angle_deg: float = 80.0
 ):
     # compute time derivatives of state = [x, y, vx, vy, m]
     # returns: np.ndarray: [vx, vy, ax, ay, m_dot]
@@ -96,7 +97,7 @@ def derivatives(
     # 2. rocket thrust & mass burn (this is active only during burn while propellant remains)
     m_dot = 0.0
     if thrust_on and (0.0 <= t <= burn_time) and (m > dry_mass) and (burn_time > 0.0):
-        theta = pitch_angle_rad(t)
+        theta = np.radians(angle_deg)
         ax += (thrust_force * np.cos(theta)) / current_mass
         ay += (thrust_force * np.sin(theta)) / current_mass
         m_dot = -prop_mass / burn_time
