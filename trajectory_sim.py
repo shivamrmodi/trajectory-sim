@@ -210,6 +210,7 @@ def simulate_rocket(
         "prop_mass": prop_mass,
         "cd": cd,
         "area": area,
+        "angle_deg": angle_deg,
     }
 
     while True:
